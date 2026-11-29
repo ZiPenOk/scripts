@@ -4,7 +4,7 @@
 // @description  Load image from cover/screenshot links.
 // @description:zh-CN  从封面/截图链接加载图片并显示。基于York Wang 0.9.8版本自用修改, 添加更多站点支持
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=sukebei.nyaa.si
-// @version      2.6.14
+// @version      2.6.15
 // @license      MIT
 // @author       ZiPenOk
 // @include      /^https://(?:[^/]+\.)?nyaa\.[^/]+/.*$/
@@ -130,6 +130,7 @@
 // @include      /^https://(?:[^/]+\.)?cumshotvid\.[^/]+/.*$/
 // @include      /^https://(?:[^/]+\.)?giantxporn\.[^/]+/.*$/
 // @include      /^https://google-images\.papakatsu\.co/upload/image/.*$/
+// @include      /^https://(?:www\.)?imgpv\.com/.*\.html(?:[?#].*)?$/
 
 // @run-at       document-end
 // @grant        unsafeWindow
@@ -183,7 +184,7 @@
         return parsed.href
     }
 
-    const isPreviewThumb = url => /(?:_s|-s|_th|\.th)\.(?:jpe?g|png|gif|webp)(?:[?#]|$)/i.test(url || '')
+    const isPreviewThumb = url => /(?:_s|-s|_t|_th|\.th)\.(?:jpe?g|png|gif|webp)(?:[?#]|$)/i.test(url || '')
     const isDirectImageUrl = url => /\.(?:jpe?g|png|gif|webp)(?:[?#].*)?$/i.test(url || '')
     const looksLikeImagePageUrl = url => {
         try {
@@ -380,6 +381,25 @@
     }, async (url, callback) => {
         const direct = url.replace(/\/upload\/image\//i, '/upload/uploads/')
         const image = await getDirectImageUrl(direct, result => papakatsuImagePattern.test(result))
+        if(image) callback(image)
+    })
+
+    const imgPVViewerPattern = /^https?:\/\/(?:www\.)?imgpv\.com\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?([a-z0-9]{12})\/[^/?#]+\.(?:jpe?g|png|gif|webp)\.html(?:[?#].*)?$/i
+    const imgPVImagePattern = /^https?:\/\/s[0-9]+\.imgpv\.com\/i\/[0-9]+\/([a-z0-9]{12})\.(?:jpe?g|png|gif|webp)(?:[?#].*)?$/i
+    const imgPVOriginal = (viewer, src) => {
+        const page = viewer.match(imgPVViewerPattern)
+        const image = (src || '').match(imgPVImagePattern)
+        return page && image && page[1] === image[1] ? src : null
+    }
+    addHandler(imgPVViewerPattern, callback => {
+        const meta = document.querySelector('meta[property="og:image"]')
+        const image = imgPVOriginal(document.location.href, meta && meta.content)
+        if(image) callback(image)
+    }, async (url, callback) => {
+        const html = await doGetHtml(url)
+        const doc = new DOMParser().parseFromString(html, 'text/html')
+        const meta = doc.querySelector('meta[property="og:image"]')
+        const image = imgPVOriginal(url, meta && meta.content)
         if(image) callback(image)
     })
 
