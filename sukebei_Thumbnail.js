@@ -4,7 +4,7 @@
 // @description  Load image from cover/screenshot links.
 // @description:zh-CN  从封面/截图链接加载图片并显示。基于York Wang 0.9.8版本自用修改, 添加更多站点支持
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=sukebei.nyaa.si
-// @version      2.6.13
+// @version      2.6.14
 // @license      MIT
 // @author       ZiPenOk
 // @include      /^https://(?:[^/]+\.)?nyaa\.[^/]+/.*$/
@@ -129,6 +129,7 @@
 // @include      /^https://(?:[^/]+\.)?cowgirl18\.[^/]+/.*$/
 // @include      /^https://(?:[^/]+\.)?cumshotvid\.[^/]+/.*$/
 // @include      /^https://(?:[^/]+\.)?giantxporn\.[^/]+/.*$/
+// @include      /^https://google-images\.papakatsu\.co/upload/image/.*$/
 
 // @run-at       document-end
 // @grant        unsafeWindow
@@ -199,7 +200,7 @@
             return ''
         }
     }
-    const isKnownDirectImageHost = url => /^https?:\/\/(?:[^/]+\.)?(?:googleusercontent\.com|dmm\.co\.jp|shkong\.com|imgccc\.com|dh666\.top|oceanveil\.net|fumodub\.com)(?:\/|$)/i.test(url || '')
+    const isKnownDirectImageHost = url => /^https?:\/\/(?:[^/]+\.)?(?:googleusercontent\.com|dmm\.co\.jp|shkong\.com|imgccc\.com|dh666\.top|oceanveil\.net|fumodub\.com|imgpv\.com)(?:\/|$)/i.test(url || '')
     const preferThumbUrl = (existing, incoming) => {
         if(!incoming) return false
         if(!existing || existing === '__NO_THUMB__') return true
@@ -219,6 +220,7 @@
             while(pos < source.length) {
                 const ch = source[pos]
                 if(/\s/.test(ch) || ch === '"' || ch === "'" || ch === '<' || ch === '>' || ch === ']') break
+                if(ch === '[' && /^\[\/(?:img|url)\]/i.test(source.slice(pos))) break
                 if(ch === '(') depth++
                 else if(ch === ')') {
                     if(depth === 0) break
@@ -349,7 +351,10 @@
         return match ? toAbsoluteUrl(match[1], base) : null
     }
 
-    const getDirectImageUrl = url => new Promise(resolve => {
+    const isImgBobDirectPath = url => /\/Application\/storage\/app\/public\/uploads\/users\//i.test(url) ||
+        /\/ib\/[^?#]+\.(?:jpe?g|png|gif|webp)(?:[?#].*)?$/i.test(url)
+
+    const getDirectImageUrl = (url, acceptsPath = isImgBobDirectPath) => new Promise(resolve => {
         GM_xmlhttpRequest({
             method: 'HEAD',
             url,
@@ -357,15 +362,25 @@
             onload: response => {
                 const header = (response.responseHeaders || '').match(/^content-type:\s*([^\r\n]+)/im)
                 const contentType = (header && header[1]) || ''
-                const finalUrl = response.finalUrl || ''
+                const finalUrl = response.finalUrl || url
                 resolve(response.status >= 200 && response.status < 300 &&
                     /^image\//i.test(contentType) && /^https?:\/\//i.test(finalUrl) &&
-                    (/\/Application\/storage\/app\/public\/uploads\/users\//i.test(finalUrl) ||
-                     /\/ib\/[^?#]+\.(?:jpe?g|png|gif|webp)(?:[?#].*)?$/i.test(finalUrl)) ? finalUrl : null)
+                    acceptsPath(finalUrl) ? finalUrl : null)
             },
             onerror: () => resolve(null),
             ontimeout: () => resolve(null)
         })
+    })
+
+    const papakatsuViewerPattern = /^https?:\/\/google-images\.papakatsu\.co\/upload\/image\/[^/?#]+\.(?:jpe?g|png|gif|webp)(?:[?#].*)?$/i
+    const papakatsuImagePattern = /^https?:\/\/google-images\.papakatsu\.co\/upload\/uploads\/[^/?#]+\.(?:jpe?g|png|gif|webp)(?:[?#].*)?$/i
+    addHandler(papakatsuViewerPattern, callback => {
+        const image = document.querySelector('img.image[src^="/upload/uploads/"], img.image[src^="https://google-images.papakatsu.co/upload/uploads/"]')
+        if(image) callback(image.src)
+    }, async (url, callback) => {
+        const direct = url.replace(/\/upload\/image\//i, '/upload/uploads/')
+        const image = await getDirectImageUrl(direct, result => papakatsuImagePattern.test(result))
+        if(image) callback(image)
     })
 
     const resolveImgBobPage = async (url, callback, attempt = 0) => {
@@ -1444,13 +1459,13 @@
             })
         }
         const reportedImageFailures = new Set()
-        const reportImageFailure = (id, url) => {
+        const reportImageFailure = (id, url, reason = 'unsupported image host') => {
             const host = failureHostFromUrl(url)
             if(!id || !host) return
             const key = id + '\x00' + host
             if(reportedImageFailures.has(key)) return
             reportedImageFailures.add(key)
-            saveImageFailure(id, host, 'unsupported image host')
+            saveImageFailure(id, host, reason)
         }
 
         if(/^https?:\/\/(sukebei\.nyaa\.si\/view\/).+/g.test(href)) {
@@ -1495,11 +1510,7 @@
             const links = document.querySelectorAll('.torrent-list>tbody>tr>td:nth-child(2) a[href^="/view/"]')
             const linksArr = Array.apply(null, links)
             const idOf = a => a.href.substr(a.href.lastIndexOf('/')+1)
-            const isResolvedImageUrl = url => {
-                return /^data:image\//i.test(url) ||
-                       /\/Application\/storage\/app\/public\/uploads\/users\//i.test(url) ||
-                       /\/ib\/[^?#]+\.(?:jpe?g|png|gif|webp)(?:[?#].*)?$/i.test(url)
-            }
+            const isResolvedImageUrl = url => /^data:image\//i.test(url) || isImgBobDirectPath(url)
             const handlerFor = url => {
                 for(let i in handlers) {
                     if(handlers[i].canHandle(url)) return handlers[i]
@@ -1642,7 +1653,7 @@
                     .replaceAll('\*\*', ' \*\* ')
                 let hrefs = extractHttpUrls(desc)
                 let info = detail.responseText.match(/noopener noreferrer nofollow" href="(https?:\/\/.+?)"/)
-                if(info) hrefs = [...hrefs, info[1]]
+                if(info && (handlerFor(info[1]) || isDirectImageUrl(info[1]))) hrefs = [...hrefs, info[1]]
                 let comments = detail.responseText.match(/id="torrent-comment\d+">(https?:\/\/.+?)(&#10;.*)*<\/div>/)
                 if(comments) hrefs = [...hrefs, comments[1]]
                 for (let href of hrefs) {
@@ -1656,26 +1667,23 @@
                 }
                 candidates = sortFullSizeFirst([...new Set(candidates)])
 
-                let supportedCandidateCount = 0
+                const supportedImageUrls = []
                 const unsupportedImageUrls = []
                 candidates.forEach(url => {
                     const looksLikePage = looksLikeImagePageUrl(url)
-                    if(handlerFor(url) || isResolvedImageUrl(url) || isKnownDirectImageHost(url) || (isDirectImageUrl(url) && !looksLikePage)) {
-                        supportedCandidateCount++
+                    if(handlerFor(url) || isResolvedImageUrl(url) || (isDirectImageUrl(url) && (isKnownDirectImageHost(url) || !looksLikePage))) {
+                        supportedImageUrls.push(url)
                     } else if(looksLikePage) {
                         unsupportedImageUrls.push(url)
                     }
                 })
 
                 const finishCandidates = link => {
-                    if(unsupportedImageUrls.length) {
-                        unsupportedImageUrls.forEach(url => reportImageFailure(idOf(link), url))
-                        link.dataset.lmtSrc = '#'
-                        return
-                    }
-                    if(supportedCandidateCount > 0 || candidates.length === 0) {
+                    if(candidates.length === 0) {
                         markNoThumb(link, idOf(link), true)
                     } else {
+                        supportedImageUrls.forEach(url => reportImageFailure(idOf(link), url, 'image load failed'))
+                        unsupportedImageUrls.forEach(url => reportImageFailure(idOf(link), url))
                         link.dataset.lmtSrc = '#'
                     }
                 }
