@@ -4,7 +4,7 @@
 // @description  Load image from cover/screenshot links.
 // @description:zh-CN  从封面/截图链接加载图片并显示。基于York Wang 0.9.8版本自用修改, 添加更多站点支持
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=sukebei.nyaa.si
-// @version      2.6.15
+// @version      2.6.16
 // @license      MIT
 // @author       ZiPenOk
 // @include      /^https://(?:[^/]+\.)?nyaa\.[^/]+/.*$/
@@ -186,6 +186,12 @@
 
     const isPreviewThumb = url => /(?:_s|-s|_t|_th|\.th)\.(?:jpe?g|png|gif|webp)(?:[?#]|$)/i.test(url || '')
     const isDirectImageUrl = url => /\.(?:jpe?g|png|gif|webp)(?:[?#].*)?$/i.test(url || '')
+    const httpsImageHostPattern = /^(?:[0-9]+\.bp\.blogspot\.com|s[0-9]+d[0-9]+\.turboimagehost\.com)$/i
+    const normalizeDirectImageUrl = url => {
+        const match = url.match(/^http:\/\/([^/?#]+)(\/[^?#]+)/i)
+        if(!match || !httpsImageHostPattern.test(match[1]) || !isDirectImageUrl(match[2])) return url
+        return url.replace(/^http:/i, 'https:')
+    }
     const looksLikeImagePageUrl = url => {
         try {
             const path = new URL(url).pathname.toLowerCase()
@@ -201,7 +207,8 @@
             return ''
         }
     }
-    const isKnownDirectImageHost = url => /^https?:\/\/(?:[^/]+\.)?(?:googleusercontent\.com|dmm\.co\.jp|shkong\.com|imgccc\.com|dh666\.top|oceanveil\.net|fumodub\.com|imgpv\.com)(?:\/|$)/i.test(url || '')
+    const isKnownDirectImageHost = url => httpsImageHostPattern.test(failureHostFromUrl(url)) ||
+        /^https?:\/\/(?:[^/]+\.)?(?:googleusercontent\.com|dmm\.co\.jp|shkong\.com|imgccc\.com|dh666\.top|oceanveil\.net|fumodub\.com|imgpv\.com)(?:\/|$)/i.test(url || '')
     const preferThumbUrl = (existing, incoming) => {
         if(!incoming) return false
         if(!existing || existing === '__NO_THUMB__') return true
@@ -1545,6 +1552,7 @@
                 if(report) saveThumb(id, NO_THUMB)
             }
             const acceptDirectImage = (a, url) => {
+                url = normalizeDirectImageUrl(url)
                 a.dataset.lmtSrc = url.toLowerCase()
                 if(/^data:image\//i.test(url)) {
                     unsafeWindow.top.postMessage({"LMT": url, "LMT_SRC": url}, '*')
@@ -1587,6 +1595,7 @@
                     markNoThumb(link, id)
                     return
                 }
+                url = normalizeDirectImageUrl(url)
                 if(!isResolvedImageUrl(url) && handlerFor(url)) {
                     delLocalThumb(id)
                     resolveCandidateUrl(link, url, true)
@@ -1659,18 +1668,13 @@
                 if(!force && a.dataset.lmtSrc === '#') return
                 if(!force && a.dataset.lmtSrc && imgPending.has(a.dataset.lmtSrc)) return
 
-                let candidates = []
-                let imgs = detail.responseText.match(/]\((https?:\/\/[^\s]+)/)
-                if(imgs) {
-                    const imageUrls = extractHttpUrls(imgs[1])
-                    if(imageUrls[0] && imageUrls[0].indexOf('nyaa.si') < 0) candidates.push(imageUrls[0])
-                }
-
-                let desc = detail.responseText.match(/<div\b[^>]*id=["']torrent-description["'][^>]*>([\s\S]*?)<\/div>/i)
-                desc = (desc ? desc[1] : detail.responseText)
+                const description = detail.responseText.match(/<div\b[^>]*id=["']torrent-description["'][^>]*>([\s\S]*?)<\/div>/i)
+                if(!description) return
+                const desc = description[1]
                     .replaceAll('&#10;', '\n')
                     .replaceAll(')]', ' )]')
                     .replaceAll('\*\*', ' \*\* ')
+                let candidates = []
                 let hrefs = extractHttpUrls(desc)
                 let info = detail.responseText.match(/noopener noreferrer nofollow" href="(https?:\/\/.+?)"/)
                 if(info && (handlerFor(info[1]) || isDirectImageUrl(info[1]))) hrefs = [...hrefs, info[1]]
@@ -1683,7 +1687,7 @@
                         if(!match) continue
                         href = 'https://manko.fun|' + match[1].trim()
                     }
-                    candidates.push(href)
+                    candidates.push(normalizeDirectImageUrl(href))
                 }
                 candidates = sortFullSizeFirst([...new Set(candidates)])
 
@@ -1757,8 +1761,8 @@
                         url: url,
                         timeout: 8000,
                         onload: res => {
-                            if(res.status === 429) {
-                                reject(new Error('getDetail 429'));
+                            if(res.status < 200 || res.status >= 300) {
+                                reject(new Error('getDetail ' + res.status))
                                 return;
                             }
                             resolve(res)
