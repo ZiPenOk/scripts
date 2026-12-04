@@ -4,7 +4,7 @@
 // @description  Load image from cover/screenshot links.
 // @description:zh-CN  从封面/截图链接加载图片并显示。基于York Wang 0.9.8版本自用修改, 添加更多站点支持
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=sukebei.nyaa.si
-// @version      2.6.16
+// @version      2.6.17
 // @license      MIT
 // @author       ZiPenOk
 // @include      /^https://(?:[^/]+\.)?nyaa\.[^/]+/.*$/
@@ -188,6 +188,14 @@
     const isDirectImageUrl = url => /\.(?:jpe?g|png|gif|webp)(?:[?#].*)?$/i.test(url || '')
     const httpsImageHostPattern = /^(?:[0-9]+\.bp\.blogspot\.com|s[0-9]+d[0-9]+\.turboimagehost\.com)$/i
     const normalizeDirectImageUrl = url => {
+        try {
+            const parsed = new URL(url)
+            if(/^(?:[^.]+\.)?postimg\.org$/i.test(parsed.hostname)) {
+                parsed.hostname = parsed.hostname.replace(/\.org$/i, '.cc')
+                parsed.protocol = 'https:'
+                return parsed.href
+            }
+        } catch(e) {}
         const match = url.match(/^http:\/\/([^/?#]+)(\/[^?#]+)/i)
         if(!match || !httpsImageHostPattern.test(match[1]) || !isDirectImageUrl(match[2])) return url
         return url.replace(/^http:/i, 'https:')
@@ -195,7 +203,8 @@
     const looksLikeImagePageUrl = url => {
         try {
             const path = new URL(url).pathname.toLowerCase()
-            return /(?:^|\/)(?:image|images|upload|img|view|viewimage|g|i|m|s|f|b|c|h|t)(?:\/|$)/.test(path)
+            return /(?:^|\/)(?:image|images|upload|img|view|viewimage)(?:\/|$)/.test(path) ||
+                /\.(?:jpe?g|png|gif|webp)\.html$/.test(path)
         } catch(e) {
             return false
         }
@@ -208,7 +217,7 @@
         }
     }
     const isKnownDirectImageHost = url => httpsImageHostPattern.test(failureHostFromUrl(url)) ||
-        /^https?:\/\/(?:[^/]+\.)?(?:googleusercontent\.com|dmm\.co\.jp|shkong\.com|imgccc\.com|dh666\.top|oceanveil\.net|fumodub\.com|imgpv\.com)(?:\/|$)/i.test(url || '')
+        /^https?:\/\/(?:[^/]+\.)?(?:googleusercontent\.com|dmm\.co\.jp|postimg\.cc|shkong\.com|imgccc\.com|dh666\.top|oceanveil\.net|fumodub\.com|imgpv\.com)(?:\/|$)/i.test(url || '')
     const preferThumbUrl = (existing, incoming) => {
         if(!incoming) return false
         if(!existing || existing === '__NO_THUMB__') return true
@@ -473,7 +482,7 @@
     addHandler(/^https?:\/\/(a.2img.org)/, null, (url, callback) => {
         callback(url)
     })
-    addHandler(/^https?:\/\/(iwtf1\.caching\.ovh|i\.postimg\.cc|i\.imgur\.com|cdn\.faleno\.net|img169\.com|qpic\.ws|img\.blr844\.com|3xplanetimg2\.com|pics4you\.net|www\.javbus\.com|\w+\.turboimg\.net|cctv123456\.com|images\d\.imagebam\.com|files\.catbox\.moe|tezimg\.campus-av\.com|i\.97p\.org|(\w+\.)+steamstatic\.com|pics\.dmm\.co\.jp)(\/[\w-]+)+\.(jpg|png|gif)$/, null, (url, callback) => {
+    addHandler(/^https?:\/\/(iwtf1\.caching\.ovh|(?:[^/]+\.)?postimg\.cc|i\.imgur\.com|cdn\.faleno\.net|img169\.com|qpic\.ws|img\.blr844\.com|3xplanetimg2\.com|pics4you\.net|www\.javbus\.com|\w+\.turboimg\.net|cctv123456\.com|images\d\.imagebam\.com|files\.catbox\.moe|tezimg\.campus-av\.com|i\.97p\.org|(\w+\.)+steamstatic\.com|pics\.dmm\.co\.jp)(\/[\w-]+)+\.(jpg|png|gif)$/, null, (url, callback) => {
         callback(url)
     })
     addHandler(/^https?:\/\/(?:[^\/]+\.)?4up\.pics(?:\/[\w-]+)?\/[\w.-]+\.(jpg|png|gif|webp)$/i, callback => {
@@ -1511,11 +1520,12 @@
 
             const linkList = sortFullSizeFirst(Array.apply(null, links).filter(link => link.href))
             linkList.forEach(link => {
-                link.dataset.lmtSrc = decodeURI(link.href)
+                const normalizedHref = normalizeDirectImageUrl(link.href)
+                link.dataset.lmtSrc = decodeURI(normalizedHref)
                 handlers.forEach(h => {
-                    if(h.canHandle(link.href)) {
-                        link.dataset.lmtSrc = link.href.toLowerCase()
-                        addToImgQueue({href:link.href,handler:h})
+                    if(h.canHandle(normalizedHref)) {
+                        link.dataset.lmtSrc = normalizedHref.toLowerCase()
+                        addToImgQueue({href:normalizedHref,handler:h})
                     }
                 })
             })
@@ -1695,7 +1705,7 @@
                 const unsupportedImageUrls = []
                 candidates.forEach(url => {
                     const looksLikePage = looksLikeImagePageUrl(url)
-                    if(handlerFor(url) || isResolvedImageUrl(url) || (isDirectImageUrl(url) && (isKnownDirectImageHost(url) || !looksLikePage))) {
+                    if(handlerFor(url) || isResolvedImageUrl(url) || isDirectImageUrl(url)) {
                         supportedImageUrls.push(url)
                     } else if(looksLikePage) {
                         unsupportedImageUrls.push(url)
