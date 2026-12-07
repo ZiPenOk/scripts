@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         跳转到Emby播放(改)
 // @namespace    https://github.com/ZiPenOk
-// @version      5.8.3
+// @version      5.8.4
 // @description  👆👆👆在 ✅JavBus✅Javdb✅LTXLib✅Sehuatang ✅supjav ✅Sukebei ✅✅javrate ✅ 169bbs 高亮emby存在的视频，并提供标注一键跳转功能
 // @author       ZiPenOk
 // @match        *://www.javbus.com/*
@@ -684,7 +684,8 @@
             padding-left: 8px; padding-right: 8px;
         }
         .emby-btn-candidate:hover { background: #475569; }
-        html.laosiji-ltxlib .cover > .emby-ltxlib-action {
+        .cover.emby-ltxlib-cover { position: relative; }
+        .emby-ltxlib-cover > .emby-ltxlib-action {
             position: absolute !important;
             left: var(--emby-ltxlib-left, 1px) !important;
             bottom: 1px !important;
@@ -695,35 +696,35 @@
             max-width: calc(100% - var(--emby-ltxlib-left, 1px) - 2px) !important;
             margin: 0 !important;
         }
-        html.laosiji-ltxlib .cover > .emby-ltxlib-action.emby-jump-candidate-group {
+        .emby-ltxlib-cover > .emby-ltxlib-action.emby-jump-candidate-group {
             align-items: stretch !important;
         }
-        html.laosiji-ltxlib .cover > .emby-ltxlib-action.emby-ltxlib-stacked {
+        .emby-ltxlib-cover > .emby-ltxlib-action.emby-ltxlib-stacked {
             bottom: calc(var(--emby-ltxlib-height, 22px) + 5px) !important;
             max-width: calc(100% - var(--emby-ltxlib-left, 1px) - 2px) !important;
         }
-        html.laosiji-ltxlib .cover > .corner.laosiji-ltxlib-pending-above-score {
+        .emby-ltxlib-cover > .corner.emby-ltxlib-pending-above-score {
             top: auto !important;
             right: 8px !important;
             bottom: 36px !important;
             left: auto !important;
             align-items: flex-end !important;
         }
-        html.laosiji-ltxlib .cover > .emby-ltxlib-action.emby-btn,
-        html.laosiji-ltxlib .cover > .emby-ltxlib-action .emby-btn {
+        .emby-ltxlib-cover > .emby-ltxlib-action.emby-btn,
+        .emby-ltxlib-cover > .emby-ltxlib-action .emby-btn {
             height: var(--emby-ltxlib-height, 22px) !important;
             padding: 3px 6px !important;
             font-size: 10px !important;
             border-radius: 5px !important;
         }
-        html.laosiji-ltxlib .cover > .emby-ltxlib-action > .emby-jump-link {
+        .emby-ltxlib-cover > .emby-ltxlib-action > .emby-jump-link {
             border-radius: 5px 0 0 5px !important;
         }
-        html.laosiji-ltxlib .cover > .emby-ltxlib-action > .emby-btn-candidate {
+        .emby-ltxlib-cover > .emby-ltxlib-action > .emby-btn-candidate {
             border-radius: 0 5px 5px 0 !important;
         }
-        html.laosiji-ltxlib .cover > .emby-ltxlib-action.emby-jump-link,
-        html.laosiji-ltxlib .cover > .emby-ltxlib-action .emby-jump-link {
+        .emby-ltxlib-cover > .emby-ltxlib-action.emby-jump-link,
+        .emby-ltxlib-cover > .emby-ltxlib-action .emby-jump-link {
             min-width: 0 !important;
             overflow: hidden !important;
             text-overflow: ellipsis !important;
@@ -3926,14 +3927,18 @@
                 return extractCodeFromText(card?.getAttribute?.('data-code') || '');
             },
 
-            positionMatch(link, badge) {
+            positionMatch(link, cover, badge) {
+                if (!badge?.offsetWidth || !badge.offsetHeight) {
+                    link.classList.remove('emby-ltxlib-stacked');
+                    link.style.removeProperty('--emby-ltxlib-height');
+                    link.style.removeProperty('--emby-ltxlib-left');
+                    return;
+                }
+
                 const position = () => {
-                    if (!link.isConnected || !badge.isConnected) return;
-                    if (badge.offsetHeight > 0) {
-                        link.style.setProperty('--emby-ltxlib-height', `${badge.offsetHeight}px`);
-                    }
-                    const cover = badge.parentElement;
-                    const card = badge.closest('.laosiji-ltxlib-card') || cover.parentElement;
+                    if (!link.isConnected || link.parentElement !== cover || badge.parentElement !== cover) return;
+                    link.style.setProperty('--emby-ltxlib-height', `${badge.offsetHeight}px`);
+                    const card = cover.parentElement;
                     const gap = 4;
                     const stackWidth = 210;
                     const horizontalLeft = Math.max(1, badge.offsetLeft + badge.offsetWidth + gap);
@@ -3958,44 +3963,39 @@
                     const title = String(badge.getAttribute?.('title') || '');
                     return title.includes('待确认') || String(badge.textContent || '').trim() === '待确认';
                 });
-                const occupied = !!cover.querySelector(':scope > .emby-ltxlib-action')
-                    || !!cover.querySelector(':scope > .laosiji-ltxlib-pan115-badge');
-                corner.classList.toggle('laosiji-ltxlib-pending-above-score', pending && occupied);
+                const occupied = !!cover.querySelector(':scope > .emby-ltxlib-action');
+                corner.classList.toggle('emby-ltxlib-pending-above-score', pending && occupied);
             },
 
             insertMatch(card, item, code) {
                 const cover = card.querySelector('.cover');
-                const badge = cover?.querySelector(':scope > .laosiji-ltxlib-pan115-badge');
-                const existing = cover?.querySelector(':scope > .emby-ltxlib-action');
+                if (!cover) return false;
+
+                const badge = cover.querySelector(':scope > .laosiji-ltxlib-pan115-badge');
+                const existing = cover.querySelector(':scope > .emby-ltxlib-action');
                 if (!item) {
                     existing?.remove();
                     card.classList.remove('emby-highlight');
+                    cover.classList.remove('emby-ltxlib-cover');
                     this.syncPendingPosition(card);
                     return false;
                 }
                 card.classList.add('emby-highlight');
-                if (!badge) {
-                    existing?.remove();
-                    this.syncPendingPosition(card);
-                    return false;
-                }
+                cover.classList.add('emby-ltxlib-cover');
                 if (cover.querySelector(':scope > .emby-btn-deleted')) return true;
-                if (existing) {
-                    if (existing.previousElementSibling !== badge) {
-                        badge.insertAdjacentElement('afterend', existing);
-                    }
-                    this.positionMatch(existing, badge);
-                    this.syncPendingPosition(card);
-                    return true;
-                }
 
-                const link = this.api.createLink(item, { label: '跳转Emby' });
-                if (!link) return false;
-                link.classList.add('emby-ltxlib-action');
-                link.dataset.embyLtxlibCode = code;
-                link.addEventListener('click', event => event.stopPropagation(), true);
-                badge.insertAdjacentElement('afterend', link);
-                this.positionMatch(link, badge);
+                const action = existing || this.api.createLink(item, { label: '跳转Emby' });
+                if (!action) return false;
+                if (!existing) {
+                    action.classList.add('emby-ltxlib-action');
+                    action.dataset.embyLtxlibCode = code;
+                    action.addEventListener('click', event => event.stopPropagation());
+                    cover.appendChild(action);
+                }
+                if (badge && action.previousElementSibling !== badge) {
+                    badge.insertAdjacentElement('afterend', action);
+                }
+                this.positionMatch(action, cover, badge);
                 this.syncPendingPosition(card);
                 return true;
             },
@@ -4064,7 +4064,7 @@
                             const cover = entry.target;
                             const badge = cover.querySelector(':scope > .laosiji-ltxlib-pan115-badge');
                             const action = cover.querySelector(':scope > .emby-ltxlib-action');
-                            if (badge && action) this.positionMatch(action, badge);
+                            if (action) this.positionMatch(action, cover, badge);
                             this.syncPendingPosition(cover.closest('article.card') || cover.parentElement);
                         });
                     })
