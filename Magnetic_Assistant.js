@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         磁力&电驴链接助手
 // @namespace    https://github.com/ZiPenOk
-// @version      3.6.5
+// @version      3.6.6
 // @description  点击按钮显示绿色勾，支持复制（自动精简链接，保留xt和dn并提取番号）、推送到qB/115，新增磁力信息验车功能，截图轮播。
 // @icon         https://uxwing.com/wp-content/themes/uxwing/download/seo-marketing/magnet-magnetic-icon.png
 // @match        *://*/*
@@ -236,23 +236,30 @@
             color: #218838;
             text-decoration: underline;
         }
-        .whatslink-overlay { position: fixed; inset: 0; z-index: 10000040; display: flex; align-items: center; justify-content: center; padding: 18px; background: transparent; backdrop-filter: none; }
+        .whatslink-overlay { position: fixed; inset: 0; z-index: 10000040; display: flex; align-items: center; justify-content: center; padding: 18px; overflow: hidden; background: transparent; backdrop-filter: none; }
         .whatslink-overlay.has-empty-result { background: rgba(15,23,42,.28); backdrop-filter: blur(3px); }
         .whatslink-modal, .whatslink-modal.no-shots { position: relative; inset: auto; width: min(1140px,calc(100vw - 36px)); max-width: 1140px; height: auto; max-height: calc(100vh - 36px); display: block; overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
         .whatslink-modal.no-shots { width: min(560px,calc(100vw - 36px)); max-height: calc(100vh - 36px); overflow: auto; border-radius: 16px; }
-        .whatslink-gallery-scene { position: relative; inset: auto; display: grid; grid-template-rows: minmax(0,1fr) auto auto; row-gap: 3px; width: 100%; height: auto; align-items: center; justify-items: center; overflow: hidden; background: transparent; }
+        .whatslink-gallery-scene { position: relative; inset: auto; display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto auto; row-gap: 3px; width: 100%; height: auto; align-items: center; justify-items: center; overflow: hidden; background: transparent; }
         .whatslink-gallery-visual { position: relative; z-index: 1; grid-row: 1; width: 100%; height: auto; min-height: 0; margin: 0 !important; display: grid; place-items: center; overflow: hidden; }
+        .whatslink-gallery-visual.is-empty { min-height: 148px; border-radius: 6px; background: rgba(38,40,42,.85); }
+        .whatslink-gallery-status { position: absolute; z-index: 2; bottom: 8px; max-width: calc(100% - 24px); padding: 5px 10px; border-radius: 4px; background: rgba(38,40,42,.85); color: #fff; text-align: center; font-size: 12px; pointer-events: none; }
+        .whatslink-gallery-visual.is-empty .whatslink-gallery-status { bottom: auto; }
+        .whatslink-gallery-status:empty { display: none; }
         .whatslink-gallery-hero { position: relative; z-index: 1; width: 100%; height: 100%; min-height: 0; object-fit: contain; display: block; }
         .whatslink-gallery-close { position: absolute; top: 12px; right: 14px; z-index: 4; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; color: #fff; background: rgba(42,45,49,.76); cursor: pointer; padding: 0 0 2px; font-family: Arial,sans-serif; font-size: 23px; line-height: 1; }
         .whatslink-gallery-close:hover, .whatslink-gallery-arrow:hover { background: rgba(22,25,28,.92); }
         .whatslink-gallery-arrow { position: absolute; top: 50%; z-index: 3; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; transform: translateY(-50%); border: 0; border-radius: 50%; color: #fff; background: rgba(38,42,45,.76); cursor: pointer; padding: 0 0 3px; font-family: Arial,sans-serif; font-size: 27px; line-height: 1; }
         .whatslink-gallery-prev { left: 16px; } .whatslink-gallery-next { right: 16px; }
-        .whatslink-gallery-info { grid-row: 2; position: relative; z-index: 3; margin: 0 !important; min-height: 27px; display: flex; align-items: center; gap: 9px; padding: 5px 12px; border-radius: 4px; color: #fff; background: rgba(38,40,42,.68); font: 14px ui-monospace,SFMono-Regular,Consolas,monospace; font-weight: 600; white-space: nowrap; }
+        .whatslink-gallery-info { grid-row: 2; position: relative; z-index: 3; margin: 0 !important; min-height: 27px; display: flex; align-items: center; gap: 9px; max-width: 100%; box-sizing: border-box; padding: 5px 12px; border-radius: 4px; color: #fff; background: rgba(38,40,42,.68); font: 14px ui-monospace,SFMono-Regular,Consolas,monospace; font-weight: 600; white-space: nowrap; }
         .whatslink-gallery-info span + span::before { content: " · "; margin-right: 8px; color: rgba(255,255,255,.42); }
+        .whatslink-gallery-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .whatslink-gallery-info .whatslink-site-link { color: #fff; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
         .whatslink-gallery-thumbs { grid-row: 3; position: relative; z-index: 3; margin: 0 !important; display: flex; justify-content: center; gap: 3px; width: auto; max-width: 100%; padding: 3px; border-radius: 4px; background: rgba(29,31,34,.68); box-shadow: none; }
-        .whatslink-gallery-thumb { width: 88px; height: 50px; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: 3px; background: transparent; cursor: pointer; }
+        .whatslink-gallery-thumb { position: relative; width: 88px; height: 50px; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: 3px; background: rgba(255,255,255,.08); color: #fff; cursor: pointer; }
         .whatslink-gallery-thumb.active { border-color: #e3a05b; }
-        .whatslink-gallery-thumb img { width: 100%; height: 100%; display: block; object-fit: cover; }
+        .whatslink-gallery-thumb:disabled { color: rgba(255,255,255,.48); cursor: default; }
+        .whatslink-gallery-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
         .whatslink-empty-card { overflow: hidden; border: 1px solid #dbe3ee; border-radius: 16px; background: #f8fafc; box-shadow: 0 24px 70px rgba(15,23,42,.3); }
         .whatslink-empty-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 22px 22px 16px; border-bottom: 1px solid #e2e8f0; }
         .whatslink-empty-head h2 { margin: 4px 0 0; color: #0f172a; font-size: 22px; line-height: 1.3; }
@@ -264,10 +271,11 @@
         .whatslink-empty-row { display: grid; grid-template-columns: 92px minmax(0,1fr); gap: 14px; padding: 11px 13px; background: #fff; }
         .whatslink-empty-row span { color: #64748b; font-size: 12px; font-weight: 700; }
         .whatslink-empty-row strong { min-width: 0; color: #1e293b; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
-        .whatslink-empty-hint { margin: 0; padding: 14px 22px 20px; color: #7c8798; font-size: 12px; line-height: 1.6; }
-        .whatslink-loading { color: #374151; font-size: 14px; }
+        .whatslink-empty-hint { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 14px 22px 20px; color: #7c8798; font-size: 12px; line-height: 1.6; }
+        .whatslink-empty-hint .whatslink-site-link { color: #24549a; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+        .whatslink-loading { padding: 18px 22px; border: 1px solid #dbe3ee; border-radius: 16px; background: #f8fafc; color: #374151; text-align: center; font-size: 14px; }
         @media (max-width: 768px) {
-            .whatslink-overlay { padding: 10px; }
+            .whatslink-overlay { width: min(100%, 100vw); height: min(100%, 100dvh); box-sizing: border-box; padding: 10px; }
             .whatslink-modal, .whatslink-modal.no-shots { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); }
             .whatslink-empty-head { padding: 18px 16px 14px; }
             .whatslink-empty-head h2 { font-size: 19px; }
@@ -278,6 +286,7 @@
             .whatslink-gallery-thumb { width: 60px; height: 38px; }
             .whatslink-gallery-close { top: 10px; right: 10px; width: 40px; height: 40px; }
             .whatslink-gallery-arrow { width: 32px; height: 32px; }
+            .whatslink-gallery-info .whatslink-gallery-count { display: none; }
             .whatslink-gallery-thumbs { max-width: calc(100% - 16px); overflow: hidden; }
         }
         /* 深色模式 */
@@ -382,40 +391,6 @@
         return null;
     }
 
-    function GM_Request({ method = "GET", url, data = null, headers = {} }) {
-        return new Promise((resolve, reject) => {
-            GM_xmlhttpRequest({
-                method,
-                url,
-                headers,
-                data: data && typeof data === "object" ? JSON.stringify(data) : data,
-                onload: (res) => {
-                    try {
-                        const contentType = res.responseHeaders || "";
-                        if (contentType.includes("application/json")) {
-                            resolve(JSON.parse(res.responseText));
-                        } else {
-                            resolve(res.responseText);
-                        }
-                    } catch (err) {
-                        reject(err);
-                    }
-                },
-                onerror: (err) => reject(err)
-            });
-        });
-    }
-
-    async function getMagnetInfo(magnet) {
-        const url = `https://whatslink.info/api/v1/link?url=${encodeURIComponent(magnet)}`;
-        try {
-            return await GM_Request({ method: "GET", url, headers: { "Accept": "application/json" } });
-        } catch (err) {
-            console.error("获取磁力信息失败", err);
-            return null;
-        }
-    }
-
     function formatBytes(bytes) {
         const num = Number(bytes) || 0;
         if (!num) return '-';
@@ -429,36 +404,69 @@
         return `${value.toFixed(index >= 3 ? 2 : 1)} ${units[index]}`;
     }
 
-    function formatWhatslinkType(payload) {
-        const raw = String(payload?.file_type || payload?.type || '').toUpperCase();
-        if (raw.includes('FOLDER')) return '文件夹';
-        if (raw.includes('FILE')) return '文件';
-        return '-';
+    const WHATSLINK_ORIGIN = 'https://whatslink.info';
+    let closeActiveWhatslink;
+
+    function requestWhatslink(link) {
+        const url = `${WHATSLINK_ORIGIN}/api/v1/link?url=${encodeURIComponent(link)}`;
+        let request;
+        let rejectPending;
+        const pending = new Promise((resolve, reject) => {
+            rejectPending = reject;
+            request = GM_xmlhttpRequest({
+                method: 'GET',
+                url,
+                headers: { Accept: 'application/json' },
+                timeout: 20000,
+                onload: resolve,
+                onerror: () => reject(new Error('无法连接 WhatsLink')),
+                ontimeout: () => reject(new Error('WhatsLink 查询超时')),
+                onabort: () => reject(new Error('验车已取消')),
+            });
+        });
+        pending.abort = () => {
+            rejectPending(new Error('验车已取消'));
+            try { request?.abort?.(); } catch (_) {}
+        };
+        return pending;
     }
 
-    function showWhatslinkModal(payload, magnet) {
-        document.querySelector('.whatslink-overlay')?.remove();
-        const shots = Array.isArray(payload?.screenshots) ? payload.screenshots.map(item => item?.screenshot).filter(Boolean) : [];
+    function whatslinkScreenshotUrls(payload) {
+        const urls = new Set();
+        for (const item of Array.isArray(payload?.screenshots) ? payload.screenshots : []) {
+            if (typeof item?.screenshot !== 'string' || !item.screenshot.trim()) continue;
+            try {
+                const url = new URL(item.screenshot, WHATSLINK_ORIGIN);
+                if (url.protocol === 'https:' && !url.username && !url.password) urls.add(url.href);
+            } catch (_) {}
+        }
+        return [...urls];
+    }
+
+    function bindWhatslinkSiteLink(anchor, link) {
+        anchor.href = WHATSLINK_ORIGIN;
+        anchor.addEventListener('click', () => GM_setClipboard(link, 'text'));
+    }
+
+    function showWhatslinkModal(payload, link, overlay, modal, setCleanup, lookupLimited = false) {
+        const shots = whatslinkScreenshotUrls(payload);
         let index = 0;
         const resourceName = payload?.name || '未知资源';
         const resourceCount = payload?.count ?? '-';
         const resourceSize = formatBytes(payload?.size ?? payload?.file_size ?? payload?.fileSize ?? 0);
-        const overlay = document.createElement('div');
-        overlay.className = 'whatslink-overlay';
-        const modal = document.createElement('section');
-        modal.className = `whatslink-modal${shots.length ? '' : ' no-shots'}`;
-        if (!shots.length) {
+        const showSummary = (title, message) => {
             overlay.classList.add('has-empty-result');
+            modal.className = 'whatslink-modal no-shots';
             modal.innerHTML = `
                 <div class="whatslink-empty-card">
                     <header class="whatslink-empty-head">
                         <div>
                             <span class="whatslink-empty-kicker">验车结果</span>
-                            <h2>未发现预览截图</h2>
+                            <h2></h2>
                         </div>
-                        <button class="whatslink-empty-close" type="button" aria-label="关闭">×</button>
+                        <button class="whatslink-empty-close" data-whatslink-close type="button" aria-label="关闭">×</button>
                     </header>
-                    <p class="whatslink-empty-summary">资源信息已获取，但 Whatslink 没有返回可展示的截图。</p>
+                    <p class="whatslink-empty-summary"></p>
                     <div class="whatslink-empty-meta">
                         <div class="whatslink-empty-row">
                             <span>资源名称</span>
@@ -466,67 +474,76 @@
                         </div>
                         <div class="whatslink-empty-row">
                             <span>文件数量</span>
-                            <strong>${resourceCount} 个文件</strong>
+                            <strong class="whatslink-empty-count"></strong>
                         </div>
                         <div class="whatslink-empty-row">
                             <span>资源大小</span>
                             <strong>${resourceSize}</strong>
                         </div>
                     </div>
-                    <p class="whatslink-empty-hint">可以继续结合资源名称、文件数量和大小判断，无需等待截图。</p>
+                    <div class="whatslink-empty-hint">
+                        <a class="whatslink-site-link" target="_blank" rel="noopener noreferrer">复制链接并打开 WhatsLink</a>
+                        <span>在官网粘贴链接即可查询。</span>
+                    </div>
                 </div>
             `;
-            modal.querySelector('.whatslink-empty-name').textContent = resourceName;
-            overlay.appendChild(modal);
-            document.body.appendChild(overlay);
-            const closeEmpty = () => {
-                overlay.remove();
-                document.removeEventListener('keydown', onEmptyKeydown);
-            };
-            const onEmptyKeydown = event => {
-                if (event.key === 'Escape' && document.body.contains(overlay)) closeEmpty();
-            };
-            modal.querySelector('.whatslink-empty-close').addEventListener('click', closeEmpty);
-            overlay.addEventListener('click', event => {
-                if (event.target === overlay) closeEmpty();
-            });
-            overlay.addEventListener('wheel', event => event.preventDefault(), { passive: false });
-            document.addEventListener('keydown', onEmptyKeydown);
+            modal.querySelector('h2').textContent = title;
+            modal.querySelector('.whatslink-empty-summary').textContent = message;
+            if (payload) {
+                modal.querySelector('.whatslink-empty-name').textContent = resourceName;
+                modal.querySelector('.whatslink-empty-count').textContent = `${resourceCount} 个文件`;
+            } else {
+                modal.querySelector('.whatslink-empty-meta').remove();
+            }
+            bindWhatslinkSiteLink(modal.querySelector('.whatslink-site-link'), link);
+        };
+        if (!shots.length) {
+            if (lookupLimited) {
+                showSummary('WhatsLink 查询受限', '查询次数已达 WhatsLink 的匿名额度。');
+            } else {
+                showSummary('未发现预览截图', '资源信息已获取，WhatsLink 暂无可展示的截图。');
+            }
             return;
         }
+        overlay.classList.remove('has-empty-result');
+        modal.className = 'whatslink-modal has-shots';
         modal.innerHTML = `
             <div class="whatslink-gallery-scene">
-                <div class="whatslink-gallery-visual">
-                    <button class="whatslink-gallery-close" type="button" aria-label="关闭">×</button>
+                <div class="whatslink-gallery-visual is-empty">
+                    <button class="whatslink-gallery-close" data-whatslink-close type="button" aria-label="关闭">×</button>
                     <button class="whatslink-gallery-arrow whatslink-gallery-prev" type="button" aria-label="上一张">‹</button>
-                    <img class="whatslink-gallery-hero" alt="截图预览">
                     <button class="whatslink-gallery-arrow whatslink-gallery-next" type="button" aria-label="下一张">›</button>
+                    <div class="whatslink-gallery-status" role="status"></div>
                 </div>
                 <div class="whatslink-gallery-info">
                     <span class="whatslink-gallery-name"></span>
                     <span class="whatslink-gallery-count"></span>
                     <span class="whatslink-gallery-size"></span>
                     <span class="whatslink-gallery-index"></span>
+                    <a class="whatslink-site-link" target="_blank" rel="noopener noreferrer" title="复制链接并打开 WhatsLink">WhatsLink</a>
                 </div>
                 <div class="whatslink-gallery-thumbs"></div>
-            </div>`;
-        overlay.appendChild(modal);
-        document.body.appendChild(overlay);
+            </div>
+        `;
         modal.querySelector('.whatslink-gallery-name').textContent = resourceName;
         modal.querySelector('.whatslink-gallery-count').textContent = `${resourceCount} 个文件`;
         modal.querySelector('.whatslink-gallery-size').textContent = `大小 ${resourceSize}`;
         const visual = modal.querySelector('.whatslink-gallery-visual');
-        const hero = modal.querySelector('.whatslink-gallery-hero');
+        const status = modal.querySelector('.whatslink-gallery-status');
         const thumbs = modal.querySelector('.whatslink-gallery-thumbs');
         const currentIndex = modal.querySelector('.whatslink-gallery-index');
         const closeButton = modal.querySelector('.whatslink-gallery-close');
         const prevButton = modal.querySelector('.whatslink-gallery-prev');
         const nextButton = modal.querySelector('.whatslink-gallery-next');
+        bindWhatslinkSiteLink(modal.querySelector('.whatslink-site-link'), link);
+        let hero;
+        let cancelImageLoad;
+        const failed = new Set();
         const sizeGallery = () => {
-            if (!shots.length || !hero.naturalWidth || !hero.naturalHeight) return;
+            if (!hero?.naturalWidth || !hero.naturalHeight) return;
             const infoHeight = modal.querySelector('.whatslink-gallery-info').offsetHeight || 23;
             const thumbsHeight = thumbs.offsetHeight || 58;
-            const maxHeight = Math.max(180, window.innerHeight - 36 - infoHeight - thumbsHeight - 6);
+            const maxHeight = Math.max(180, overlay.clientHeight - 36 - infoHeight - thumbsHeight - 6);
             const maxWidth = modal.clientWidth;
             const ratio = hero.naturalWidth / hero.naturalHeight;
             const height = Math.min(maxHeight, maxWidth / ratio);
@@ -536,7 +553,7 @@
             visual.style.height = `${height}px`;
         };
         const positionControls = () => {
-            if (!shots.length || !hero.naturalWidth || !hero.naturalHeight) return;
+            if (!hero?.naturalWidth || !hero.naturalHeight) return;
             const width = visual.clientWidth;
             const height = visual.clientHeight;
             const scale = Math.min(width / hero.naturalWidth, height / hero.naturalHeight);
@@ -558,70 +575,155 @@
             nextButton.style.right = `${width - imageLeft - imageWidth + sideGap}px`;
             nextButton.style.top = `${imageTop + (imageHeight - arrowSize) / 2}px`;
         };
-        const render = () => {
-            modal.classList.toggle('has-shots', Boolean(shots.length));
-            if (!shots.length) {
-                currentIndex.textContent = 'NO PREVIEW';
-                return;
+        const onResize = () => { sizeGallery(); positionControls(); };
+        const render = (selected, image) => {
+            // Move the decoded image between the preview and its thumbnail without re-requesting it.
+            if (hero) {
+                hero.className = '';
+                thumbs.children[index].appendChild(hero);
             }
-            hero.src = shots[index];
+            hero = image;
+            index = selected;
+            hero.className = 'whatslink-gallery-hero';
+            visual.insertBefore(hero, status);
+            visual.classList.remove('is-empty');
+            status.textContent = '';
             currentIndex.textContent = `${index + 1} / ${shots.length}`;
             [...thumbs.children].forEach((btn, i) => btn.classList.toggle('active', i === index));
-            if (hero.complete) {
-                sizeGallery();
-                positionControls();
-            }
+            onResize();
         };
-        shots.forEach((url, i) => {
+        const selectShot = selected => {
+            if (cancelImageLoad || failed.has(selected) || (hero && selected === index)) return;
+            const cached = thumbs.children[selected].querySelector('img');
+            if (cached) {
+                render(selected, cached);
+                return;
+            }
+            const image = document.createElement('img');
+            image.alt = `截图 ${selected + 1}`;
+            const stop = () => {
+                clearTimeout(timer);
+                image.removeEventListener('load', onLoad);
+                image.removeEventListener('error', onError);
+                cancelImageLoad = null;
+            };
+            const onLoad = () => {
+                stop();
+                render(selected, image);
+            };
+            const onError = () => {
+                stop();
+                image.removeAttribute('src');
+                if (!hero) {
+                    cleanup();
+                    showSummary('截图暂时无法加载', '资源信息已获取，截图可前往 WhatsLink 官网查看。');
+                    return;
+                }
+                failed.add(selected);
+                thumbs.children[selected].disabled = true;
+                status.textContent = `第 ${selected + 1} 张截图加载失败，可前往 WhatsLink 查看`;
+            };
+            const timer = setTimeout(onError, 15000);
+            cancelImageLoad = () => {
+                stop();
+                image.removeAttribute('src');
+            };
+            status.textContent = `正在加载第 ${selected + 1} 张截图…`;
+            image.addEventListener('load', onLoad);
+            image.addEventListener('error', onError);
+            image.src = shots[selected];
+        };
+        shots.forEach((_, i) => {
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'whatslink-gallery-thumb';
-            btn.innerHTML = `<img src="${url}" alt="截图${i + 1}">`;
-            btn.addEventListener('click', () => { index = i; render(); });
+            btn.textContent = i + 1;
+            btn.setAttribute('aria-label', `查看第 ${i + 1} 张截图`);
+            btn.addEventListener('click', () => selectShot(i));
             thumbs.appendChild(btn);
         });
-        prevButton.addEventListener('click', () => { if (!shots.length) return; index = (index + shots.length - 1) % shots.length; render(); });
-        nextButton.addEventListener('click', () => { if (!shots.length) return; index = (index + 1) % shots.length; render(); });
-        const onKeydown = event => {
-            if (!document.body.contains(overlay)) return;
-            if (event.key === 'ArrowLeft' && shots.length) { index = (index + shots.length - 1) % shots.length; render(); }
-            if (event.key === 'ArrowRight' && shots.length) { index = (index + 1) % shots.length; render(); }
-            if (event.key === 'Escape') close();
+        const step = direction => {
+            for (let offset = 1; offset < shots.length; offset += 1) {
+                const next = (index + direction * offset + shots.length) % shots.length;
+                if (failed.has(next)) continue;
+                selectShot(next);
+                return;
+            }
         };
-        const onResize = () => { sizeGallery(); positionControls(); };
-        const close = () => {
-            overlay.remove();
+        prevButton.addEventListener('click', () => step(-1));
+        nextButton.addEventListener('click', () => step(1));
+        const onKeydown = event => {
+            if (event.key === 'ArrowLeft') step(-1);
+            if (event.key === 'ArrowRight') step(1);
+        };
+        const cleanup = () => {
+            cancelImageLoad?.();
             document.removeEventListener('keydown', onKeydown);
             window.removeEventListener('resize', onResize);
         };
-        closeButton.addEventListener('click', close);
-        overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
-        overlay.addEventListener('wheel', e => {
-            e.preventDefault();
-        }, { passive: false });
         visual.addEventListener('wheel', e => {
             e.preventDefault();
             e.stopPropagation();
-            if (!shots.length || !e.deltaY) return;
-            index = (index + (e.deltaY > 0 ? 1 : -1) + shots.length) % shots.length;
-            render();
+            if (e.deltaY) step(e.deltaY > 0 ? 1 : -1);
         }, { passive: false });
-        hero.addEventListener('load', () => { sizeGallery(); positionControls(); });
         window.addEventListener('resize', onResize);
         document.addEventListener('keydown', onKeydown);
-        render();
+        setCleanup(cleanup);
+        selectShot(0);
     }
 
     async function handleCheckCar(link) {
-        document.querySelector('.whatslink-overlay')?.remove();
-        showToast('正在验车...');
+        closeActiveWhatslink?.();
+        const overlay = document.createElement('div');
+        overlay.className = 'whatslink-overlay has-empty-result';
+        overlay.innerHTML = `
+            <div class="whatslink-modal no-shots">
+                <div class="whatslink-loading" role="status">正在验车…</div>
+            </div>
+        `;
+        const modal = overlay.firstElementChild;
+        let cleanup;
+        const setCleanup = fn => { cleanup = fn; };
+        const close = () => {
+            if (closeActiveWhatslink !== close) return;
+            closeActiveWhatslink = null;
+            document.removeEventListener('keydown', onKeydown);
+            cleanup?.();
+            overlay.remove();
+        };
+        const onKeydown = event => { if (event.key === 'Escape') close(); };
+        closeActiveWhatslink = close;
+        document.addEventListener('keydown', onKeydown);
+        overlay.addEventListener('click', event => {
+            if (event.target === overlay || event.target.closest?.('[data-whatslink-close]')) close();
+        });
+        overlay.addEventListener('wheel', event => {
+            if (!modal.classList.contains('no-shots') || !modal.contains(event.target)) event.preventDefault();
+        }, { passive: false });
+        document.body.appendChild(overlay);
 
-        const info = await getMagnetInfo(link);
-        if (!info) {
-            showToast('验车失败，请稍后重试', false);
-            return;
+        try {
+            const request = requestWhatslink(link);
+            setCleanup(() => request.abort?.());
+            const r = await request;
+            if (closeActiveWhatslink !== close) return;
+            setCleanup(null);
+
+            if (r.status === 429) {
+                showWhatslinkModal(null, link, overlay, modal, setCleanup, true);
+                return;
+            }
+            if (r.status < 200 || r.status >= 300) throw new Error(`WhatsLink 请求失败（HTTP ${r.status}）`);
+            const data = JSON.parse(r.responseText);
+            if (!data || typeof data !== 'object' || Array.isArray(data) || data.error) {
+                throw new Error('WhatsLink 未能查询到资源信息');
+            }
+            showWhatslinkModal(data, link, overlay, modal, setCleanup);
+        } catch (e) {
+            if (closeActiveWhatslink !== close) return;
+            close();
+            showToast(`验车失败：${e.message || '无法获取资源信息，请稍后重试'}`, false);
         }
-        showWhatslinkModal(info, link);
     }
 
     function simplifyMagnetLink(link) {
