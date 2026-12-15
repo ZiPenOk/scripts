@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         磁力&电驴链接助手
 // @namespace    https://github.com/ZiPenOk
-// @version      3.6.7
+// @version      3.6.8
 // @description  点击按钮显示绿色勾，支持复制（自动精简链接，保留xt和dn并提取番号）、推送到qB/115，新增磁力信息验车功能，截图轮播。
 // @icon         https://uxwing.com/wp-content/themes/uxwing/download/seo-marketing/magnet-magnetic-icon.png
 // @match        *://*/*
@@ -535,10 +535,10 @@
         const nextButton = modal.querySelector('.whatslink-gallery-next');
         let hero;
         const pendingImages = new Set();
-        let hasFailedImage = false;
+        const failedShots = new Set();
         const updateStatus = () => {
             if (!hero) status.textContent = '正在加载截图…';
-            else status.textContent = hasFailedImage ? '部分截图加载失败，可前往 WhatsLink 查看' : '';
+            else status.textContent = failedShots.size ? '部分截图加载失败，可前往 WhatsLink 查看' : '';
         };
         const sizeGallery = () => {
             if (!hero?.naturalWidth || !hero.naturalHeight) return;
@@ -594,9 +594,15 @@
             onResize();
         };
         const selectShot = selected => {
-            if (selected === index) return;
+            if (hero && selected === index) return;
             const image = thumbs.children[selected].querySelector('img');
             if (image) render(selected, image);
+        };
+        const selectInitialShot = () => {
+            if (hero) return;
+            // Wait for earlier shots to load or fail, regardless of request completion order.
+            const first = shots.findIndex((_, i) => !failedShots.has(i));
+            if (first !== -1) selectShot(first);
         };
         shots.forEach((_, i) => {
             const btn = document.createElement('button');
@@ -656,18 +662,19 @@
             const onLoad = () => {
                 stop();
                 thumb.disabled = false;
-                if (hero) thumb.appendChild(image);
-                else render(i, image);
+                thumb.appendChild(image);
+                selectInitialShot();
             };
             const onError = () => {
                 cancel();
-                hasFailedImage = true;
+                failedShots.add(i);
                 if (!hero && pendingImages.size === 0) {
                     cleanup();
                     showSummary('截图暂时无法加载', '资源信息已获取，截图可前往 WhatsLink 官网查看。');
                     return;
                 }
                 updateStatus();
+                selectInitialShot();
             };
             const timer = setTimeout(onError, 15000);
             pendingImages.add(cancel);
