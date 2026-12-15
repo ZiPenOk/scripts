@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         磁力&电驴链接助手
 // @namespace    https://github.com/ZiPenOk
-// @version      3.6.6
+// @version      3.6.7
 // @description  点击按钮显示绿色勾，支持复制（自动精简链接，保留xt和dn并提取番号）、推送到qB/115，新增磁力信息验车功能，截图轮播。
 // @icon         https://uxwing.com/wp-content/themes/uxwing/download/seo-marketing/magnet-magnetic-icon.png
 // @match        *://*/*
@@ -254,7 +254,6 @@
         .whatslink-gallery-info { grid-row: 2; position: relative; z-index: 3; margin: 0 !important; min-height: 27px; display: flex; align-items: center; gap: 9px; max-width: 100%; box-sizing: border-box; padding: 5px 12px; border-radius: 4px; color: #fff; background: rgba(38,40,42,.68); font: 14px ui-monospace,SFMono-Regular,Consolas,monospace; font-weight: 600; white-space: nowrap; }
         .whatslink-gallery-info span + span::before { content: " · "; margin-right: 8px; color: rgba(255,255,255,.42); }
         .whatslink-gallery-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-        .whatslink-gallery-info .whatslink-site-link { color: #fff; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
         .whatslink-gallery-thumbs { grid-row: 3; position: relative; z-index: 3; margin: 0 !important; display: flex; justify-content: center; gap: 3px; width: auto; max-width: 100%; padding: 3px; border-radius: 4px; background: rgba(29,31,34,.68); box-shadow: none; }
         .whatslink-gallery-thumb { position: relative; width: 88px; height: 50px; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: 3px; background: rgba(255,255,255,.08); color: #fff; cursor: pointer; }
         .whatslink-gallery-thumb.active { border-color: #e3a05b; }
@@ -520,7 +519,6 @@
                     <span class="whatslink-gallery-count"></span>
                     <span class="whatslink-gallery-size"></span>
                     <span class="whatslink-gallery-index"></span>
-                    <a class="whatslink-site-link" target="_blank" rel="noopener noreferrer" title="复制链接并打开 WhatsLink">WhatsLink</a>
                 </div>
                 <div class="whatslink-gallery-thumbs"></div>
             </div>
@@ -535,10 +533,13 @@
         const closeButton = modal.querySelector('.whatslink-gallery-close');
         const prevButton = modal.querySelector('.whatslink-gallery-prev');
         const nextButton = modal.querySelector('.whatslink-gallery-next');
-        bindWhatslinkSiteLink(modal.querySelector('.whatslink-site-link'), link);
         let hero;
-        let cancelImageLoad;
-        const failed = new Set();
+        const pendingImages = new Set();
+        let hasFailedImage = false;
+        const updateStatus = () => {
+            if (!hero) status.textContent = '正在加载截图…';
+            else status.textContent = hasFailedImage ? '部分截图加载失败，可前往 WhatsLink 查看' : '';
+        };
         const sizeGallery = () => {
             if (!hero?.naturalWidth || !hero.naturalHeight) return;
             const infoHeight = modal.querySelector('.whatslink-gallery-info').offsetHeight || 23;
@@ -587,65 +588,31 @@
             hero.className = 'whatslink-gallery-hero';
             visual.insertBefore(hero, status);
             visual.classList.remove('is-empty');
-            status.textContent = '';
+            updateStatus();
             currentIndex.textContent = `${index + 1} / ${shots.length}`;
             [...thumbs.children].forEach((btn, i) => btn.classList.toggle('active', i === index));
             onResize();
         };
         const selectShot = selected => {
-            if (cancelImageLoad || failed.has(selected) || (hero && selected === index)) return;
-            const cached = thumbs.children[selected].querySelector('img');
-            if (cached) {
-                render(selected, cached);
-                return;
-            }
-            const image = document.createElement('img');
-            image.alt = `截图 ${selected + 1}`;
-            const stop = () => {
-                clearTimeout(timer);
-                image.removeEventListener('load', onLoad);
-                image.removeEventListener('error', onError);
-                cancelImageLoad = null;
-            };
-            const onLoad = () => {
-                stop();
-                render(selected, image);
-            };
-            const onError = () => {
-                stop();
-                image.removeAttribute('src');
-                if (!hero) {
-                    cleanup();
-                    showSummary('截图暂时无法加载', '资源信息已获取，截图可前往 WhatsLink 官网查看。');
-                    return;
-                }
-                failed.add(selected);
-                thumbs.children[selected].disabled = true;
-                status.textContent = `第 ${selected + 1} 张截图加载失败，可前往 WhatsLink 查看`;
-            };
-            const timer = setTimeout(onError, 15000);
-            cancelImageLoad = () => {
-                stop();
-                image.removeAttribute('src');
-            };
-            status.textContent = `正在加载第 ${selected + 1} 张截图…`;
-            image.addEventListener('load', onLoad);
-            image.addEventListener('error', onError);
-            image.src = shots[selected];
+            if (selected === index) return;
+            const image = thumbs.children[selected].querySelector('img');
+            if (image) render(selected, image);
         };
         shots.forEach((_, i) => {
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'whatslink-gallery-thumb';
             btn.textContent = i + 1;
+            btn.disabled = true;
             btn.setAttribute('aria-label', `查看第 ${i + 1} 张截图`);
             btn.addEventListener('click', () => selectShot(i));
             thumbs.appendChild(btn);
         });
         const step = direction => {
+            if (!hero) return;
             for (let offset = 1; offset < shots.length; offset += 1) {
                 const next = (index + direction * offset + shots.length) % shots.length;
-                if (failed.has(next)) continue;
+                if (thumbs.children[next].disabled) continue;
                 selectShot(next);
                 return;
             }
@@ -657,7 +624,7 @@
             if (event.key === 'ArrowRight') step(1);
         };
         const cleanup = () => {
-            cancelImageLoad?.();
+            for (const cancel of pendingImages) cancel();
             document.removeEventListener('keydown', onKeydown);
             window.removeEventListener('resize', onResize);
         };
@@ -669,7 +636,45 @@
         window.addEventListener('resize', onResize);
         document.addEventListener('keydown', onKeydown);
         setCleanup(cleanup);
-        selectShot(0);
+        updateStatus();
+
+        shots.forEach((url, i) => {
+            const thumb = thumbs.children[i];
+            const image = document.createElement('img');
+            image.alt = `截图 ${i + 1}`;
+            image.loading = 'eager';
+            const stop = () => {
+                clearTimeout(timer);
+                image.removeEventListener('load', onLoad);
+                image.removeEventListener('error', onError);
+                pendingImages.delete(cancel);
+            };
+            const cancel = () => {
+                stop();
+                image.removeAttribute('src');
+            };
+            const onLoad = () => {
+                stop();
+                thumb.disabled = false;
+                if (hero) thumb.appendChild(image);
+                else render(i, image);
+            };
+            const onError = () => {
+                cancel();
+                hasFailedImage = true;
+                if (!hero && pendingImages.size === 0) {
+                    cleanup();
+                    showSummary('截图暂时无法加载', '资源信息已获取，截图可前往 WhatsLink 官网查看。');
+                    return;
+                }
+                updateStatus();
+            };
+            const timer = setTimeout(onError, 15000);
+            pendingImages.add(cancel);
+            image.addEventListener('load', onLoad);
+            image.addEventListener('error', onError);
+            image.src = url;
+        });
     }
 
     async function handleCheckCar(link) {
