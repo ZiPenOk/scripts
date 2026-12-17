@@ -4,7 +4,7 @@
 // @description  Load image from cover/screenshot links.
 // @description:zh-CN  从封面/截图链接加载图片并显示。基于York Wang 0.9.8版本自用修改, 添加更多站点支持
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=sukebei.nyaa.si
-// @version      2.6.17
+// @version      2.6.18
 // @license      MIT
 // @author       ZiPenOk
 // @include      /^https://(?:[^/]+\.)?nyaa\.[^/]+/.*$/
@@ -215,6 +215,23 @@
         } catch(e) {
             return ''
         }
+    }
+    const DEAD_HOST_PREFIX = 'lmt_dead_host_'
+    const DEAD_HOST_TTL = 24 * 60 * 60 * 1000
+    const isKnownDeadHost = host => {
+        host = String(host || '').toLowerCase()
+        if(!host) return false
+        try {
+            const expires = Number(localStorage.getItem(DEAD_HOST_PREFIX + host) || 0)
+            if(expires > Date.now()) return true
+            if(expires) localStorage.removeItem(DEAD_HOST_PREFIX + host)
+        } catch(e) {}
+        return false
+    }
+    const rememberDeadHost = host => {
+        host = String(host || '').toLowerCase()
+        if(!host) return
+        try { localStorage.setItem(DEAD_HOST_PREFIX + host, String(Date.now() + DEAD_HOST_TTL)) } catch(e) {}
     }
     const isKnownDirectImageHost = url => httpsImageHostPattern.test(failureHostFromUrl(url)) ||
         /^https?:\/\/(?:[^/]+\.)?(?:googleusercontent\.com|dmm\.co\.jp|postimg\.cc|shkong\.com|imgccc\.com|dh666\.top|oceanveil\.net|fumodub\.com|imgpv\.com)(?:\/|$)/i.test(url || '')
@@ -473,8 +490,14 @@
     addHandler(/^https?:\/\/(www\.dlsite\.com)\/maniax\/work\/=\/product_id\/RJ\d+.html$/, null, async (url, callback) => {
         callback(await doGet(url, /twitter:image:src" content="(.+?)"/))
     })
-    addHandler(/^https?:\/\/(e-hentai\.org)\/g\/\w+\/\w+\//, null, async (url, callback) => {
-        callback(await doGet(url, /url\((https:\/\/.+?)\) no-repeat/))
+    const parseEHentaiCover = html => {
+        if(!html) return null
+        const match = html.match(/url\(\s*["']?(https?:\/\/[^)"']+?\.(?:jpe?g|png|gif|webp)(?:\?[^)"']*)?)["']?\s*\)[^;]*?\bno-repeat\b/i)
+        return match ? match[1] : null
+    }
+
+    addHandler(/^https?:\/\/(e-hentai\.org)\/g\/\w+\/\w+\/?/, null, async (url, callback) => {
+        callback(parseEHentaiCover(await doGetHtml(url)))
     })
     addHandler(/^https?:\/\/c\.fantia\.jp\/uploads\/product\/image\/\d+\/[\w-]+\.webp/, null, (url, callback) => {
         callback(url)
@@ -820,6 +843,14 @@
             }
             return keys
         }
+        const deadHostKeys = () => {
+            const keys = []
+            for(let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i)
+                if(k && k.indexOf(DEAD_HOST_PREFIX) === 0) keys.push(k)
+            }
+            return keys
+        }
         const pruneCache = target => {
             try {
                 const keys = cacheKeys()
@@ -836,9 +867,11 @@
         const clearThumbCache = () => {
             const keys = cacheKeys()
             const viewed = seenKeys()
+            const deadHosts = deadHostKeys()
             keys.forEach(k => localStorage.removeItem(k))
             viewed.forEach(k => localStorage.removeItem(k))
-            alert('已清空缩略图缓存和查看状态，共 ' + keys.length + ' 条')
+            deadHosts.forEach(k => localStorage.removeItem(k))
+            alert('已清空缩略图缓存、查看状态和失效图床缓存，共 ' + keys.length + ' 条')
         }
         const getLocalThumb = id => {
             try {
@@ -1207,7 +1240,7 @@
         const imgPending = new Set()
         function addToImgQueue(q) {
             const key = (q.href || '').toLowerCase()
-            if(!key || imgPending.has(key)) return
+            if(!key || imgPending.has(key) || isKnownDeadHost(failureHostFromUrl(key))) return
             imgPending.add(key)
             setTimeout(() => imgPending.delete(key), 15000)
 
@@ -1490,6 +1523,12 @@
                     data: JSON.stringify({ host: host, reason: reason || 'unsupported image host' }),
                     headers: {
                         "Content-Type": "application/json"
+                    },
+                    onload: res => {
+                        try {
+                            const result = JSON.parse(res.responseText || '{}')
+                            if(result && result.reason === 'known_dead_host') rememberDeadHost(host)
+                        } catch(e) {}
                     }
                 })
             })
@@ -1497,7 +1536,7 @@
         const reportedImageFailures = new Set()
         const reportImageFailure = (id, url, reason = 'unsupported image host') => {
             const host = failureHostFromUrl(url)
-            if(!id || !host) return
+            if(!id || !host || isKnownDeadHost(host)) return
             const key = id + '\x00' + host
             if(reportedImageFailures.has(key)) return
             reportedImageFailures.add(key)
@@ -1563,6 +1602,7 @@
             }
             const acceptDirectImage = (a, url) => {
                 url = normalizeDirectImageUrl(url)
+                if(isKnownDeadHost(failureHostFromUrl(url))) return
                 a.dataset.lmtSrc = url.toLowerCase()
                 if(/^data:image\//i.test(url)) {
                     unsafeWindow.top.postMessage({"LMT": url, "LMT_SRC": url}, '*')
@@ -1575,6 +1615,7 @@
             }
             const resolveCandidateUrl = (a, url, force = false) => {
                 if(!a || !url || url.indexOf('nyaa.si') >= 0) return false
+                if(isKnownDeadHost(failureHostFromUrl(url))) return false
 
                 const h = handlerFor(url)
                 if(h && !isResolvedImageUrl(url)) {
