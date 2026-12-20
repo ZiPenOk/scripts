@@ -4,7 +4,7 @@
 // @description  Load image from cover/screenshot links.
 // @description:zh-CN  从封面/截图链接加载图片并显示。基于York Wang 0.9.8版本自用修改, 添加更多站点支持
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=sukebei.nyaa.si
-// @version      2.6.18
+// @version      2.6.19
 // @license      MIT
 // @author       ZiPenOk
 // @include      /^https://(?:[^/]+\.)?nyaa\.[^/]+/.*$/
@@ -185,7 +185,9 @@
     }
 
     const isPreviewThumb = url => /(?:_s|-s|_t|_th|\.th)\.(?:jpe?g|png|gif|webp)(?:[?#]|$)/i.test(url || '')
-    const isDirectImageUrl = url => /\.(?:jpe?g|png|gif|webp)(?:[?#].*)?$/i.test(url || '')
+    const extensionlessImagePattern = /^https?:\/\/(?:www\.anime-sharing\.com\/attachments\/[^/?#]+\/?|[a-z0-9-]+\.your-storageshare\.de\/s\/[a-z0-9]+\/preview\/?)(?:[?#].*)?$/i
+    const isDirectImageUrl = url => /\.(?:jpe?g|png|gif|webp)(?:[?#].*)?$/i.test(url || '') ||
+        extensionlessImagePattern.test(url || '')
     const httpsImageHostPattern = /^(?:[0-9]+\.bp\.blogspot\.com|s[0-9]+d[0-9]+\.turboimagehost\.com)$/i
     const normalizeDirectImageUrl = url => {
         try {
@@ -406,15 +408,33 @@
         })
     })
 
-    const papakatsuViewerPattern = /^https?:\/\/google-images\.papakatsu\.co\/upload\/image\/[^/?#]+\.(?:jpe?g|png|gif|webp)(?:[?#].*)?$/i
-    const papakatsuImagePattern = /^https?:\/\/google-images\.papakatsu\.co\/upload\/uploads\/[^/?#]+\.(?:jpe?g|png|gif|webp)(?:[?#].*)?$/i
+    const papakatsuViewerPattern = /^https?:\/\/google-images\.papakatsu\.co\/upload\/image\/([^/?#]+)\.(?:jpe?g|png|gif|webp)(?:[?#].*)?$/i
+    const papakatsuImagePattern = /^https?:\/\/google-images\.papakatsu\.co\/upload\/uploads\/([^/?#]+)\.(?:jpe?g|png|gif|webp)(?:[?#].*)?$/i
+    const papakatsuImageMatches = (viewer, image) => {
+        const stem = viewer.match(papakatsuViewerPattern)?.[1]
+        return Boolean(stem && image?.match(papakatsuImagePattern)?.[1] === stem)
+    }
     addHandler(papakatsuViewerPattern, callback => {
         const image = document.querySelector('img.image[src^="/upload/uploads/"], img.image[src^="https://google-images.papakatsu.co/upload/uploads/"]')
-        if(image) callback(image.src)
+        if(image && papakatsuImageMatches(document.location.href, image.src)) callback(image.src)
     }, async (url, callback) => {
         const direct = url.replace(/\/upload\/image\//i, '/upload/uploads/')
-        const image = await getDirectImageUrl(direct, result => papakatsuImagePattern.test(result))
-        if(image) callback(image)
+        const image = await getDirectImageUrl(direct, result => papakatsuImageMatches(url, result))
+        if(image) {
+            callback(image)
+            return
+        }
+        const html = await doGetHtml(url)
+        const images = html.matchAll(/<img\b[^>]*\ssrc\s*=\s*["']([^"']+)["']/gi)
+        for(const [, src] of images) {
+            const candidate = toAbsoluteUrl(src, url)
+            if(!papakatsuImageMatches(url, candidate)) continue
+            const verified = await getDirectImageUrl(candidate, result => papakatsuImageMatches(url, result))
+            if(verified) {
+                callback(verified)
+                return
+            }
+        }
     })
 
     const imgPVViewerPattern = /^https?:\/\/(?:www\.)?imgpv\.com\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?([a-z0-9]{12})\/[^/?#]+\.(?:jpe?g|png|gif|webp)\.html(?:[?#].*)?$/i
