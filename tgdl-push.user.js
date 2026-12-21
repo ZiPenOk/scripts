@@ -1,8 +1,9 @@
 // ==UserScript==
 // @name         Telegram Web 推送到 TGDL
-// @namespace    local.tgdl-push
+// @namespace    https://github.com/ZiPenOk/scripts
 // @version      1.1.0
 // @description  从 Telegram Web A/K 的消息菜单推送视频或图片到 Telegram Media Downloader
+// @author       ZiPenOk
 // @match        https://web.telegram.org/a/*
 // @match        https://web.telegram.org/k/*
 // @grant        GM_openInTab
@@ -11,6 +12,10 @@
 // @connect      10.10.10.200
 // @inject-into  content
 // @run-at       document-start
+// @homepageURL  https://github.com/ZiPenOk/scripts
+// @supportURL   https://github.com/ZiPenOk/scripts/issues
+// @downloadURL  https://github.com/ZiPenOk/scripts/raw/refs/heads/main/tgdl-push.user.js
+// @updateURL    https://github.com/ZiPenOk/scripts/raw/refs/heads/main/tgdl-push.user.js
 // @noframes
 // ==/UserScript==
 
