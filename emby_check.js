@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         跳转到Emby播放(改)
 // @namespace    https://github.com/ZiPenOk
-// @version      5.8.4
+// @version      5.8.5
 // @description  👆👆👆在 ✅JavBus✅Javdb✅LTXLib✅Sehuatang ✅supjav ✅Sukebei ✅✅javrate ✅ 169bbs 高亮emby存在的视频，并提供标注一键跳转功能
 // @author       ZiPenOk
 // @match        *://www.javbus.com/*
@@ -2507,6 +2507,8 @@
             link.removeAttribute('aria-busy');
 
             if (remaining.length === 0) {
+                const highlightedCard = link.closest?.('.emby-highlight');
+                highlightedCard?.classList.remove('emby-highlight');
                 const done = document.createElement('span');
                 done.className = `emby-btn emby-btn-deleted ${this.getBtnSizeClass()}`;
                 done.textContent = '✅ Emby 条目已删除';
@@ -3980,9 +3982,13 @@
                     this.syncPendingPosition(card);
                     return false;
                 }
+                if (cover.querySelector(':scope > .emby-btn-deleted')) {
+                    card.classList.remove('emby-highlight');
+                    this.syncPendingPosition(card);
+                    return true;
+                }
                 card.classList.add('emby-highlight');
                 cover.classList.add('emby-ltxlib-cover');
-                if (cover.querySelector(':scope > .emby-btn-deleted')) return true;
 
                 const action = existing || this.api.createLink(item, { label: '跳转Emby' });
                 if (!action) return false;
