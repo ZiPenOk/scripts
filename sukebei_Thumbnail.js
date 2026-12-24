@@ -4,7 +4,7 @@
 // @description  Load image from cover/screenshot links.
 // @description:zh-CN  从封面/截图链接加载图片并显示。基于York Wang 0.9.8版本自用修改, 添加更多站点支持
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=sukebei.nyaa.si
-// @version      2.6.19
+// @version      2.6.20
 // @license      MIT
 // @author       ZiPenOk
 // @include      /^https://(?:[^/]+\.)?nyaa\.[^/]+/.*$/
@@ -192,6 +192,12 @@
     const normalizeDirectImageUrl = url => {
         try {
             const parsed = new URL(url)
+            if(/^(?:https?):$/.test(parsed.protocol) && parsed.hostname === 'cnxx.me' && !parsed.port &&
+                parsed.pathname.startsWith('/upload/') && isDirectImageUrl(parsed.pathname)) {
+                parsed.hostname = 'cnxxx.org'
+                parsed.protocol = 'https:'
+                return parsed.href
+            }
             if(/^(?:[^.]+\.)?postimg\.org$/i.test(parsed.hostname)) {
                 parsed.hostname = parsed.hostname.replace(/\.org$/i, '.cc')
                 parsed.protocol = 'https:'
@@ -516,7 +522,8 @@
         return match ? match[1] : null
     }
 
-    addHandler(/^https?:\/\/(e-hentai\.org)\/g\/\w+\/\w+\/?/, null, async (url, callback) => {
+    const ehentaiGalleryPattern = /^https?:\/\/e-hentai\.org\/g\/\d+\/[a-z0-9]+\/?(?:[?#].*)?$/i
+    addHandler(ehentaiGalleryPattern, null, async (url, callback) => {
         callback(parseEHentaiCover(await doGetHtml(url)))
     })
     addHandler(/^https?:\/\/c\.fantia\.jp\/uploads\/product\/image\/\d+\/[\w-]+\.webp/, null, (url, callback) => {
@@ -1567,17 +1574,24 @@
             const desc = document.querySelector('#torrent-description')
             if(!desc) return
 
-            const links = desc.querySelectorAll('a')
+            const links = Array.from(desc.querySelectorAll('a'))
             const detailID = href.substr(href.lastIndexOf('/')+1)
             const externalUrls = extractHttpUrls(desc.innerHTML)
                 .filter(url => url.indexOf('nyaa.si') < 0)
+            const infoLabel = Array.from(document.querySelectorAll('.col-md-1'))
+                .find(label => label.textContent.trim() === 'Information:')
+            const gallery = infoLabel?.nextElementSibling?.querySelector('a[href]')
+            if(gallery && ehentaiGalleryPattern.test(gallery.href)) {
+                externalUrls.push(gallery.href)
+                links.push(gallery)
+            }
             if(!externalUrls.length) {
                 const alreadyNoThumb = getLocalThumb(detailID) === NO_THUMB
                 setLocalThumb(detailID, NO_THUMB)
                 if(!alreadyNoThumb) saveThumb(detailID, NO_THUMB)
             }
 
-            const linkList = sortFullSizeFirst(Array.apply(null, links).filter(link => link.href))
+            const linkList = sortFullSizeFirst(links.filter(link => link.href))
             linkList.forEach(link => {
                 const normalizedHref = normalizeDirectImageUrl(link.href)
                 link.dataset.lmtSrc = decodeURI(normalizedHref)
