@@ -4,7 +4,7 @@
 // @description  Load image from cover/screenshot links.
 // @description:zh-CN  从封面/截图链接加载图片并显示。基于York Wang 0.9.8版本自用修改, 添加更多站点支持
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=sukebei.nyaa.si
-// @version      2.6.20
+// @version      2.6.21
 // @license      MIT
 // @author       ZiPenOk
 // @include      /^https://(?:[^/]+\.)?nyaa\.[^/]+/.*$/
@@ -121,6 +121,7 @@
 // @include      /^https://(?:[^/]+\.)?homexxx\.[^/]+/.*$/
 // @include      /^https://(?:[^/]+\.)?tight-pussy\.[^/]+/.*$/
 // @include      /^https://(?:[^/]+\.)?3sporn\.[^/]+/.*$/
+// @include      /^https://(?:[^/]+\.)?american18\.vip/.*$/
 // @include      /^https://(?:[^/]+\.)?housewife\.[^/]+/.*$/
 // @include      /^https://(?:[^/]+\.)?cute-porn\.[^/]+/.*$/
 // @include      /^https://(?:[^/]+\.)?indianx\.[^/]+/.*$/
@@ -170,7 +171,7 @@
         }
     }
     const handlers = []
-    const imgBobHosts = /^(?:[^/]+\.)?(?:ria-kurumi|cn1min|kr1min|jav1min|misa|xxxfans|myfirsttime|stits|nudestreet|girlxxx|bbcuck|african18|brazilian18|british18|colombian18|cowgirl18|cumshotvid|french18|german18|giantxporn|italian18|spanish18|2minx|thaiav|hentaishine|russian18|xteen18|xvintage|aixxx|homexxx|tight-pussy|3sporn|housewife|cute-porn|indianx|javtele|cn-av|porn-pig|porn4f|hentai4f|javball|ovabee|javbee|idol69|sweetie-fox|javsunday|cnpics|fikfok|cnxx|cosplay18|kin8-av|555fap|4fuk|hentaipig|3minx|fc2ppv|xcamcovid|hentaicovid|chinese-pics|kr-av|anime-jav|hentai-sub|cosplay-xxx|gofile|xxpics|hentaixnx|blackwidof|hentai-manga|1minx|cnxxx|cosplaytele|kin8-jav|old-young|imgo|sht-link|shentai-anime)\.[a-z]+$/i
+    const imgBobHosts = /^(?:[^/]+\.)?(?:ria-kurumi|cn1min|kr1min|jav1min|misa|xxxfans|myfirsttime|stits|nudestreet|girlxxx|bbcuck|african18|american18|brazilian18|british18|colombian18|cowgirl18|cumshotvid|french18|german18|giantxporn|italian18|spanish18|2minx|thaiav|hentaishine|russian18|xteen18|xvintage|aixxx|homexxx|tight-pussy|3sporn|housewife|cute-porn|indianx|javtele|cn-av|porn-pig|porn4f|hentai4f|javball|ovabee|javbee|idol69|sweetie-fox|javsunday|cnpics|fikfok|cnxx|cosplay18|kin8-av|555fap|4fuk|hentaipig|3minx|fc2ppv|xcamcovid|hentaicovid|chinese-pics|kr-av|anime-jav|hentai-sub|cosplay-xxx|gofile|xxpics|hentaixnx|blackwidof|hentai-manga|1minx|cnxxx|cosplaytele|kin8-jav|old-young|imgo|sht-link|shentai-anime)\.[a-z]+$/i
 
     const imgBobDirectUrl = url => {
         if(!url) return null
@@ -271,7 +272,8 @@
                 pos++
             }
             const url = source.slice(start, pos).replace(/[.,;:*]+$/, '')
-            if(url && !urls.includes(url)) urls.push(url)
+            // This static promo is shared by different posts, not an entry's cover.
+            if(url && !/^https?:\/\/app\.healertanker\.com\/images\/static_flyer\.jpg(?:[?#]|$)/i.test(url) && !urls.includes(url)) urls.push(url)
             starts.lastIndex = Math.max(pos, found.index + 1)
         }
         return urls
@@ -808,6 +810,7 @@
         'xxpics\\.[a-z]+',
         'shentai-anime\\.[a-z]+',
         'african18\\.[a-z]+',
+        'american18\\.vip',
         'xvintage\\.[a-z]+',
         'cowgirl18\\.[a-z]+',
         'cumshotvid\\.[a-z]+',
