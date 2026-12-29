@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         磁力&电驴链接助手
 // @namespace    https://github.com/ZiPenOk
-// @version      3.6.8
+// @version      3.6.9
 // @description  点击按钮显示绿色勾，支持复制（自动精简链接，保留xt和dn并提取番号）、推送到qB/115，新增磁力信息验车功能，截图轮播。
 // @icon         https://uxwing.com/wp-content/themes/uxwing/download/seo-marketing/magnet-magnetic-icon.png
 // @match        *://*/*
@@ -845,7 +845,7 @@
             } else if (action === 'bc') {
                 pushToBitComet(link);
             } else if (action === '115') {
-                pushTo115(link);
+                pushTo115(link, { source: group });
             }
         } catch (error) {
             console.error('磁力助手按钮执行失败:', error);
@@ -880,7 +880,7 @@
         }
         try {
             setBtnActive(btn, group);
-            pushTo115(link, { direct: true });
+            pushTo115(link, { direct: true, source: group });
         } catch (error) {
             console.error('磁力助手 115 直推失败:', error);
             showToast(`❌ 操作失败: ${error?.message || error}`, false);
@@ -1009,6 +1009,10 @@
             // 番号交给老司机自己从标题/文件名里认：这条链接是 URL 编码的，从整条链接
             // 抠番号会把 %20 和后面的数字拼成假番号（201013-26），JavDB 就查不到了。
             const context = { title: document.title };
+            // Reuse LaOsiji's per-review/per-row highlight, never infer it from the page title.
+            if (/^(?:magnet:\?|ed2k:\/\/)/i.test(link) && options.source?.closest(
+                '.review-item.laosiji-ltx-highlight, table[data-aggregate="1"] tr[data-laosiji-ltx="1"]',
+            )) context.isLtx = true;
             if (direct) context.silent = true;
             const task = direct ? bridge.pushDirect(link, context) : bridge.push(link, context);
             Promise.resolve(task)
