@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         跳转到Emby播放(改)
 // @namespace    https://github.com/ZiPenOk
-// @version      5.8.5
+// @version      5.8.6
 // @description  👆👆👆在 ✅JavBus✅Javdb✅LTXLib✅Sehuatang ✅supjav ✅Sukebei ✅✅javrate ✅ 169bbs 高亮emby存在的视频，并提供标注一键跳转功能
 // @author       ZiPenOk
 // @match        *://www.javbus.com/*
@@ -1019,15 +1019,61 @@
         return normalized;
     }
 
+    const WESTERN_CODE_RE = /(?:^|[^A-Za-z0-9])([A-Za-z][A-Za-z0-9]{0,119})([._-])((?:19|20)\d{2}|\d{2})\2(\d{1,2})\2(\d{1,2})(?=$|[^0-9])/;
+
+    function createWesternCodeInfo(studio, sep, yearText, monthText, dayText) {
+        const month = Number(monthText);
+        const day = Number(dayText);
+        if (!studio || month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+        const shortYear = yearText.length === 2 ? Number(yearText) : null;
+        const year = shortYear === null
+            ? yearText
+            : String(shortYear >= 70 ? 1900 + shortYear : 2000 + shortYear);
+        const date = new Date(Date.UTC(Number(year), month - 1, day));
+        if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+
+        const mm = String(month).padStart(2, '0');
+        const dd = String(day).padStart(2, '0');
+        return {
+            studio,
+            sep,
+            yearText,
+            year,
+            month,
+            day,
+            mm,
+            dd,
+            display: `${studio}${sep}${yearText}${sep}${mm}${sep}${dd}`,
+            expanded: `${studio}${sep}${year}${sep}${mm}${sep}${dd}`,
+            short: `${studio}${sep}${String(year).slice(-2)}${sep}${mm}${sep}${dd}`,
+            key: `${studio}${year}${mm}${dd}`.toUpperCase(),
+        };
+    }
+
+    function parseWesternCode(code) {
+        const raw = String(code || '').trim();
+        const match = raw.match(/^([A-Za-z][A-Za-z0-9]{0,119})([._-])((?:19|20)\d{2}|\d{2})\2(\d{1,2})\2(\d{1,2})$/);
+        return match ? createWesternCodeInfo(match[1], match[2], match[3], match[4], match[5]) : null;
+    }
+
+    function extractWesternCodeInfo(text) {
+        const match = String(text || '').match(WESTERN_CODE_RE);
+        return match ? createWesternCodeInfo(match[1], match[2], match[3], match[4], match[5]) : null;
+    }
+
+    function westernSearchCodes(code) {
+        const info = parseWesternCode(code);
+        if (!info) return [];
+        return [...new Set([info.display, info.expanded, info.short].map(value => value.trim().toUpperCase()))];
+    }
+
     function extractCodeFromText(text) {
         if (!text) return null;
 
-        // 欧美厂商日期番号：BangBus.19.07.03 / blacked.22.02.05
-        // 格式：字母组成的厂商名 + 点 + YY.MM.DD（两位年月日各两位）
-        const westernHit = String(text).match(/\b([A-Za-z]{2,20})\.(\d{2})\.(\d{2})\.(\d{2})\b/);
-        if (westernHit) {
-            return `${westernHit[1]}.${westernHit[2]}.${westernHit[3]}.${westernHit[4]}`;
-        }
+        // 欧美厂商日期番号：BangBus.19.07.03 / Blacked.2026.12.19
+        const western = extractWesternCodeInfo(text);
+        if (western) return western.display;
 
         const mgstageHit = String(text).match(/\b(\d{3}[A-Z]{2,10})[-_\s](\d{2,6})\b/i);
         if (mgstageHit) return normalizeCode(`${mgstageHit[1]}-${mgstageHit[2]}`);
@@ -1840,9 +1886,10 @@
 
             addCode(clean);
 
-            // 欧美厂商日期番号（BangBus.19.07.03）：直接查询，不做任何降级处理
-            if (/^[A-Z]{2,20}\.\d{2}\.\d{2}\.\d{2}$/i.test(clean)) {
-                // tryCodes 只含原始番号，直接跳到搜索阶段
+            // 欧美厂商日期番号（BangBus.19.07.03 / Blacked.2026.12.19）：只尝试年份写法变体。
+            const westernCodes = westernSearchCodes(clean);
+            if (westernCodes.length > 0) {
+                westernCodes.forEach(addCode);
             } else {
             const isUncensored = /^\d{6}[-_]\d{2,3}$/i.test(clean);
             const uncensoredFamily = getUncensoredFamily(clean);
@@ -2637,20 +2684,38 @@
 
             const target = queryCode.trim().toUpperCase();
 
-            // 欧美厂商日期番号精确匹配（BangBus.19.07.03）
-            // Emby 库里命名与番号完全一致，直接做大小写不敏感的完整包含匹配即可
-            const isWestern = /^[A-Z]{2,20}\.\d{2}\.\d{2}\.\d{2}$/i.test(queryCode);
-            if (isWestern) {
-                const exact = items
-                    .map((item, index) => ({ item, index }))
-                    .filter(entry => (entry.item.Name || '').toUpperCase() === target)
-                    .map(entry => ({ item: entry.item, score: 100, index: entry.index }));
-                if (exact.length > 0) return exact;
-                // 次选：名称里包含完整番号（有时 Emby 名称带有额外描述）
+            // 欧美厂商日期番号（BangBus.19.07.03 / Blacked.2026.12.19）。
+            // 兼容 Emby 命名里的 2/4 位年份、补零差异，以及番号后附带 -4K 等后缀。
+            const targetWestern = parseWesternCode(queryCode) || parseWesternCode(originalCode);
+            if (targetWestern) {
+                const targetKey = targetWestern.key;
+                const yearPattern = `${targetWestern.year}|${targetWestern.year.slice(-2)}`;
+                const monthPattern = targetWestern.month < 10 ? `0?${targetWestern.month}` : String(targetWestern.month);
+                const dayPattern = targetWestern.day < 10 ? `0?${targetWestern.day}` : String(targetWestern.day);
+                const westernNameRe = new RegExp(
+                    `(?:^|[^A-Z0-9])${targetWestern.studio}[._\\-\\s]+(?:${yearPattern})[._\\-\\s]+${monthPattern}[._\\-\\s]+${dayPattern}(?=$|[^0-9])`,
+                    'i'
+                );
+
                 return items
-                    .map((item, index) => ({ item, index }))
-                    .filter(entry => (entry.item.Name || '').toUpperCase().includes(target))
-                    .map(entry => ({ item: entry.item, score: 85, index: entry.index }));
+                    .map((item, index) => {
+                        const rawName = String(item.Name || '');
+                        const name = rawName.trim().toUpperCase();
+                        const nameWestern = extractWesternCodeInfo(rawName);
+                        let score = 0;
+                        if (nameWestern && nameWestern.key === targetKey) {
+                            score = name === target ? 100 : 96;
+                        } else if (name === target) {
+                            score = 100;
+                        } else if (name.includes(target)) {
+                            score = 85;
+                        } else if (westernNameRe.test(name)) {
+                            score = 88;
+                        }
+                        return { item, score, index };
+                    })
+                    .filter(entry => entry.score > 0)
+                    .sort((a, b) => (b.score - a.score) || (a.index - b.index));
             }
             const targetClean = target.replace(/[-_]/g, '');
             const mainTarget = target.replace(/-\d+$/, '');
